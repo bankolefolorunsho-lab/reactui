@@ -1,0 +1,30 @@
+name: CI Pipeline
+on:
+  push:
+    branches: [main]
+jobs:
+  build-push-update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      
+      - name: Build and push
+        uses: docker/build-push-action@v5
+        with:
+          push: true
+          tags: ${{ secrets.DOCKERHUB_USERNAME }}/reactapp-ui:${{ github.sha }}
+
+      - name: Update Manifest Repo
+        run: |
+          git config --global user.email "ci-bot@example.com"
+          git config --global user.name "CI-Bot"
+          git clone https://${{ secrets.GH_PAT }}@github.com/${{ github.repository_owner }}/reactapp-manifests.git
+          cd reactapp-manifests
+          sed -i "s|image: .*|image: ${{ secrets.DOCKERHUB_USERNAME }}/reactapp-ui:${{ github.sha }}|g" deployment.yaml
+          git add deployment.yaml
+          git commit -m "Deploying image tag ${{ github.sha }}"
+          git push
